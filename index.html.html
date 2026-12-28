@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kaktussaft-Farm 3D</title>
+<meta name="claude:search" content="Ein gemütliches deutsches 3D-Farmspiel im Low-Poly-Stil in einer Oase. Ein Fisch-Farmer pflanzt Kakteen, presst Saft, beliefert Kunden und LKWs und baut Hütte, Silo und Presse aus.">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{margin:0;height:100%;overflow:hidden;background:#d9a76a}
+body{font:700 14px/1.25 "Trebuchet MS",system-ui,sans-serif;color:#fbeed3}
+canvas{display:block;touch-action:none}
+.w{position:fixed;background:#7b4f2c;border:3px solid #4a2d17;border-radius:12px;box-shadow:inset 0 2px 0 #a87445;padding:6px 10px}
+#hud{left:8px;top:calc(8px + env(safe-area-inset-top,0px));max-width:60%}
+#toggle{right:8px;top:calc(8px + env(safe-area-inset-top,0px))}
+#shop{right:8px;top:calc(58px + env(safe-area-inset-top,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));width:12rem;overflow:auto;display:none}
+button{font:inherit;color:#fbeed3;cursor:pointer}
+#shop button{width:100%;margin:3px 0;background:#5c3a1f;border:2px solid #d8a45c;border-radius:8px;padding:6px}
+button:disabled{opacity:.45}
+#joy{position:fixed;left:20px;bottom:calc(20px + env(safe-area-inset-bottom,0px));width:96px;height:96px;border-radius:50%;background:#4a2d1788;border:3px solid #fbeed3;touch-action:none;user-select:none}
+#knob{position:absolute;left:27px;top:27px;width:42px;height:42px;border-radius:50%;background:#d8a45c;pointer-events:none}
+</style>
+</head>
+<body>
+<div class="w" id="hud"><div id="stats"></div><div id="msg">Tippe zuerst auf den grünen Samenstand.</div></div>
+<button class="w" id="toggle">🔨 Ausbauen</button>
+<div class="w" id="shop"></div>
+<div id="joy"><div id="knob"></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const T=THREE,$=i=>document.getElementById(i);
+let S={m:10,s:0,h:0,c:0,j:0,p:[0,0,0,0],x:[],l:[0,0,0,0,0,0]};
+try{Object.assign(S,JSON.parse(localStorage.getItem("kaktus3d3")))}catch(e){}
+const save=()=>{try{localStorage.setItem("kaktus3d3",JSON.stringify(S))}catch(e){}};
+const R=new T.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;document.body.append(R.domElement);
+const sc=new T.Scene(),cam=new T.PerspectiveCamera(50,1,.1,200);
+const size=()=>{R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()};addEventListener("resize",size);size();
+sc.background=new T.Color();sc.fog=new T.Fog(0,45,110);
+const amb=new T.HemisphereLight(0xfff4e0,0x8a5a38,.7),sun=new T.DirectionalLight(0xffe0b0,.7);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-20,right:20,top:20,bottom:-20});sc.add(amb,sun);
+function M(g,c,x,y,z,p=sc){const m=new T.Mesh(g,new T.MeshLambertMaterial({color:c}));m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;p.add(m);return m}
+const B=(w,h,d)=>new T.BoxGeometry(w,h,d),C=(a,b,h,n=8)=>new T.CylinderGeometry(a,b,h,n),O=r=>new T.IcosahedronGeometry(r,0),G=(x=0,z=0,p=sc)=>{const g=new T.Group();g.position.set(x,0,z);p.add(g);return g};
+M(B(160,1,160),0xd9a76a,0,-.5,0).castShadow=false;
+for(let i=0;i<14;i++){const a=i/14*6.28,h=4+i%4*1.5;M(C(0,8+i%3*2,h,5),i%2?0x9c6644:0x86553a,Math.cos(a)*48,h/2-.5,Math.sin(a)*48)}
+M(C(3.5,3.8,.1,10),0x4f9e98,-9,.02,5);
+for(const[x,z]of[[-12,3],[-11,8],[-6,8]]){M(C(.2,.35,4),0x8a5a30,x,2,z);for(let i=0;i<6;i++){const g=G(x,z);g.rotation.y=i;const l=M(B(2,.08,.5),0x5f7f3a,.9,4,0,g);l.rotation.z=-.35}}
+const rotors=[];for(const x of[-18,0,19]){const z=-28-(x?0:5);M(C(.2,.6,9),0xe8d5b0,x,4.5,z);const r=G(x,z+.6);r.position.y=9;for(let i=0;i<3;i++){const a=G(0,0,r);a.rotation.z=i*2.09;M(B(.4,3.6,.1),0xf3e6c8,0,1.8,0,a)}rotors.push(r)}
+const dg=new T.BufferGeometry(),dp=new Float32Array(600);for(let i=0;i<600;i++)dp[i]=i%3==1?Math.random()*3:Math.random()*50-25;
+dg.setAttribute("position",new T.BufferAttribute(dp,3));sc.add(new T.Points(dg,new T.PointsMaterial({color:0xf0cf9a,size:.12,transparent:true,opacity:.7})));
+const hit=[],beds=[];
+function reg(obj,o){obj.traverse(m=>{m.userData.t=o;hit.push(m)})}
+function cactus(){const g=new T.Group(),m=[];const add=(geo,x,y)=>m.push(M(geo,0x5b8a45,x,y,0,g));
+add(C(.3,.35,1.5),0,.75);add(O(.32),0,1.5);for(const s of[-1,1]){const y=s<0?.65:.95;add(B(.45,.2,.2),s*.4,y);add(C(.12,.14,.6),s*.62,y+.25)}
+M(O(.15),0xd9606e,0,1.85,0,g);g.userData.body=m;return g}
+function addBed(i){const x=(i%3-1)*3,z=Math.floor(i/3)*3-1,g=G(x,z);M(B(2.3,.3,2.3),0x6b4226,0,.1,0,g);M(B(2,.32,2),0x8a5a34,0,.12,0,g);const k=cactus();k.position.y=.25;g.add(k);const o={type:"bed",i,x,z,k};beds.push(o);reg(g,o)}
+S.p.forEach((_,i)=>addBed(i));
+const press={type:"press",x:-7,z:-5},stand={type:"stand",x:7,z:-3};
+let build=G(),wheel;
+function rebuild(){sc.remove(build);build=G();const[,,pl,hl,silo]=S.l;
+const w=3+hl;M(B(w,2+hl*.4,3),[0x9a6a40,0xc08a58,0xe3c69a][hl],0,1+hl*.2,-9,build);const roof=M(C(0,w*.8,1.5,4),0x8f3f2b,0,2.75+hl*.4,-9,build);roof.rotation.y=.785;M(B(.8,1.3,.1),0x4a2d17,0,.65,-7.45,build);
+for(let i=0;i<silo;i++){const x=-3.5-i*1.8;M(C(.8,.8,3.5),0xb9a98a,x,1.75,-10,build);M(C(0,.9,.8),0x8f3f2b,x,3.9,-10,build)}
+const p=G(press.x,press.z,build);wheel=G(0,0,p);wheel.position.y=2.6;
+if(pl<3){M(C(1,.85,1.3),0x8a5a30,0,.65,0,p);for(const x of[-1.1,1.1])M(B(.2,2.8,.2),0x5c3a1f,x,1.4,0,p);M(B(2.4,.2,.3),0x5c3a1f,0,2.3,0,p);M(C(.1,.1,1.2),0x444444,0,1.9,0,p);M(B(1.4,.12,.12),0x444444,0,0,0,wheel)}
+else{M(B(2.4,1.6,1.6),0x4f8f8a,0,.8,0,p);M(C(.9,.3,1),0xc77d3a,0,2,0,p);for(let i=0;i<6;i++){const a=G(0,0,wheel);a.rotation.z=i*1.05;M(B(.2,1,.2),0xe0b04a,0,.6,0,a)}wheel.position.set(0,1,1)}
+reg(p,press);
+const s=G(stand.x,stand.z,build);M(B(2.8,1,1),0x8a5a30,0,.5,0,s);for(const x of[-1.3,1.3])M(B(.15,2.6,.15),0x5c3a1f,x,1.3,0,s);for(let i=0;i<7;i++)M(B(.42,.15,1.6),i%2?0xf3e6c8:0xb5533c,-1.26+i*.42,2.65,0,s);reg(s,stand)}
+rebuild();
+const seed={type:"seed",x:7,z:4},sg=G(seed.x,seed.z);M(B(2.4,1,1),0x8a5a30,0,.5,0,sg);for(const x of[-1.1,1.1])M(B(.15,2.4,.15),0x5c3a1f,x,1.2,0,sg);M(B(2.8,.2,1.5),0x5f7f3a,0,2.45,0,sg);for(const x of[-.6,0,.6])M(C(.22,.18,.35),0xd9a441,x,1.2,0,sg);reg(sg,seed);
+const clouds=G();for(let i=0;i<14;i++){const a=i/14*6.28,r=40+i%3*7,g=G(Math.cos(a)*r,Math.sin(a)*r,clouds);g.position.y=11+i%4*2;for(let k=0;k<4;k++){const m=M(new T.SphereGeometry(1.6-Math.abs(k-1.5)*.4,16,12),0xffffff,(k-1.5)*1.7,k%2*.5,0,g);m.material.fog=false;m.material.emissive.set(0x555555);m.castShadow=false}g.rotation.y=-a+1.57}
+const me=G(0,6),legs=[];
+for(const x of[-.18,.18])legs.push(M(C(.13,.13,.55,16),0x3f5a6b,x,.28,0,me));
+const Q=r=>new T.SphereGeometry(r,24,16);
+M(Q(.48),0x6f8a4f,0,.9,0,me);
+const head=M(Q(.52),0xe08a3c,0,1.7,0,me);head.scale.set(.95,1,1.1);
+for(const x of[-.38,.38]){M(Q(.15),0xffffff,x,1.84,.36,me);M(Q(.07),0x222222,x*1.08,1.84,.49,me);M(Q(.15),0xc86a2a,x*1.45,.9,0,me)}
+M(Q(.13),0xb5533c,0,1.53,.53,me).scale.set(1.3,.7,.8);M(Q(.28),0xc86a2a,0,1.75,-.62,me).scale.set(.25,1,.8);M(C(.65,.65,.06,24),0xd9a441,0,2.18,0,me);M(Q(.3),0xd9a441,0,2.2,0,me);
+let cust=null,wait=3;
+function spawn(){const truck=S.l[3]>1,g=G(25,1);if(truck){M(B(3,1.8,1.6),0xe3c69a,.6,1.4,0,g);M(B(1.2,1.4,1.6),0xb5533c,-1.6,1.2,0,g);for(const x of[-1.6,0,1.5])for(const z of[-.8,.8])M(C(.4,.4,.3),0x333333,x,.4,z,g).rotation.x=1.57}else{M(C(.25,.4,.9),[0x7a5c8e,0x4f8f8a,0xb5533c][Math.random()*3|0],0,.6,0,g);M(O(.3),0xf1c29b,0,1.35,0,g)}cust={g,n:truck?20:4,leaving:false}}
+const U=[["Neues Beet",25,0,5],["Dünger",40,0,6],["Presse",60,3,6],["Hütte & Stand",100,8,2],["Silo",150,10,3],["Holz (5 Stück)",20,0,1e9]];
+const cost=i=>i==5?20:Math.round(U[i][1]*2**S.l[i]),wood=i=>U[i][2]*(S.l[i]+1),cap=()=>5+S.l[3]*5+S.l[4]*20,grow=()=>12000*.85**S.l[1];
+const say=t=>$("msg").textContent=t;
+const bs=U.map((u,i)=>{const b=document.createElement("button");b.onclick=()=>{if(S.m<cost(i)||S.h<wood(i)||S.l[i]>=u[3])return;S.m-=cost(i);S.h-=wood(i);if(i==5)S.h+=5;else{S.l[i]++;if(!i){S.p.push(0);addBed(S.p.length-1)}rebuild()}save()};$("shop").append(b);return b});
+$("toggle").onclick=()=>{const s=$("shop").style;s.display=s.display=="block"?"none":"block"};
+function act(o){if(o.type=="bed"){const i=o.i;if(!S.p[i]){if(!S.s)return say("Keine Samen. Kauf welche am grünen Stand.");S.s--;S.p[i]=Date.now();const r=Math.random();S.x[i]=r<.02?3:r<.1?2:1;say(S.x[i]>1?"✨ Ein Shiny-Kaktus!":"Gepflanzt.")}
+else if(Date.now()-S.p[i]<grow())say("Der wächst noch.");else{if(S.c>=cap())return say("Lager voll. Presse Saft oder baue ein Silo.");const n=S.x[i]||1;S.c=Math.min(cap(),S.c+n);S.p[i]=0;say("+"+n+" Kaktus")}}
+else if(o.type=="press"){if(!S.c)return say("Keine Kakteen im Lager.");S.j+=S.c*(1+S.l[2]);S.c=0;say("Gepresst! Die Kunden holen den Saft am Stand ab.")}
+else if(o.type=="seed"){const n=Math.min(Math.floor(S.m/2),S.p.filter(v=>!v).length-S.s);if(n<1)return say(S.m<2?"Zu wenig Geld für Samen.":"Du hast genug Samen für alle freien Beete.");S.s+=n;S.m-=n*2;say(n+" Samen gekauft. Ab zu den Beeten!")}
+else if(S.c){const e=S.c*4;S.m+=e;S.c=0;say("Kakteen verkauft: +"+e+" €")}else say("Bring Kakteen her. Gepresster Saft bringt mehr.");save()}
+let jx=0,jy=0,jid=null;const joy=$("joy");
+const stick=e=>{if(e.pointerId!==jid)return;const r=joy.getBoundingClientRect();let x=(e.clientX-r.left-r.width/2)/36,y=(e.clientY-r.top-r.height/2)/36;const l=Math.max(1,Math.hypot(x,y));jx=x/l;jy=y/l;$("knob").style.transform=`translate(${jx*30}px,${jy*30}px)`};
+joy.onpointerdown=e=>{jid=e.pointerId;joy.setPointerCapture(jid);stick(e)};joy.onpointermove=stick;
+joy.onpointerup=joy.onpointercancel=()=>{jid=null;jx=jy=0;$("knob").style.transform=""};
+let yaw=0,pitch=.42,dist=23,goal=null,job=null,moved=0,pinch=0;const pts=new Map(),ray=new T.Raycaster(),el=R.domElement;
+const zoom=d=>dist=Math.max(8,Math.min(45,dist+d));
+el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size==1)moved=0;else moved=99;pinch=0};
+el.onpointermove=e=>{const p=pts.get(e.pointerId);if(!p)return;const dx=e.clientX-p[0],dy=e.clientY-p[1];pts.set(e.pointerId,[e.clientX,e.clientY]);moved+=Math.abs(dx)+Math.abs(dy);
+if(pts.size==1){if(moved>8){yaw-=dx*.008;pitch=Math.max(.3,Math.min(1.35,pitch+dy*.006))}}else{const[a,b]=[...pts.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)zoom((pinch-d)*.06);pinch=d}};
+el.onpointercancel=e=>pts.delete(e.pointerId);
+el.onpointerup=e=>{pts.delete(e.pointerId);if(moved>8)return;ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},cam);const h=ray.intersectObjects(hit.filter(m=>{let a=m;while(a.parent)a=a.parent;return a==sc}))[0];
+if(h){job=h.object.userData.t;goal=new T.Vector3(job.x,0,job.z+1.6)}else{const p=new T.Vector3();if(ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),0),p)){goal=p;job=null}}};
+el.onwheel=e=>zoom(e.deltaY*.01);
+const day=new T.Color(0x6fc3f2),night=new T.Color(0x27304f);
+let last=performance.now();
+function loop(now){const dt=Math.min((now-last)/1000,.05),t=now/1000;last=now;
+const d=Math.max(0,Math.min(1,.65+Math.cos(t/150*6.28)));sc.background.copy(night).lerp(day,d);sc.fog.color.copy(sc.background);sun.intensity=.1+d*.65;amb.intensity=.4+d*.35;sun.position.set(Math.sin(t/150*6.28)*14,14,7);
+rotors.forEach(r=>r.rotation.z+=dt);clouds.rotation.y+=dt*.015;if(S.l[2]>=3)wheel.rotation.z+=dt*3;
+for(let i=0;i<600;i+=3){dp[i]+=dt*2.5;if(dp[i]>25)dp[i]=-25}dg.attributes.position.needsUpdate=true;
+let walk=false;if(Math.hypot(jx,jy)>.15){goal=job=null;walk=true;const c=Math.cos(yaw),s=Math.sin(yaw),vx=jx*c+jy*s,vz=jy*c-jx*s;me.position.x=Math.max(-25,Math.min(25,me.position.x+vx*5*dt));me.position.z=Math.max(-20,Math.min(25,me.position.z+vz*5*dt));me.rotation.y=Math.atan2(vx,vz)}else if(goal){const v=goal.clone().sub(me.position);v.y=0;if(v.length()<.15){goal=null;if(job)act(job)}else{walk=true;const l=v.length();me.position.addScaledVector(v.normalize(),Math.min(l,5*dt));me.rotation.y=Math.atan2(v.x,v.z)}}
+legs.forEach((l,i)=>l.rotation.x=walk?Math.sin(t*12+i*3.14)*.7:0);me.position.y=walk?Math.abs(Math.sin(t*12))*.1:Math.sin(t*2)*.03;
+beds.forEach(b=>{const s=S.p[b.i];b.k.visible=!!s;if(!s)return;const g=Math.min(1,(Date.now()-s)/grow()),x=S.x[b.i]||1;b.k.scale.setScalar(.2+g*.8);b.k.rotation.z=g>=1?Math.sin(t*3+b.i)*.06:0;b.k.userData.body.forEach(m=>{m.material.color.set(x==3?0x7fd6e0:x==2?0xf2c14e:0x5b8a45);m.material.emissive.set(x>1?(Math.sin(t*5)>0?0x553300:0x221100):0)})});
+if(!cust){wait-=dt;if(wait<0&&S.j)spawn()}else{const g=cust.g,tx=cust.leaving?26:stand.x+(S.l[3]>1?1:0);g.position.x+=Math.sign(tx-g.position.x)*Math.min(Math.abs(tx-g.position.x),dt*6);g.position.y=Math.abs(Math.sin(t*9))*.08;
+if(Math.abs(tx-g.position.x)<.1){if(cust.leaving){sc.remove(g);cust=null;wait=3}else{const n=Math.min(S.j,cust.n),e=n*(6+S.l[3]);S.j-=n;S.m+=e;cust.leaving=true;say(`Kunde kauft ${n} Flaschen: +${e} €`);save()}}}
+if(S.m<2&&!S.s&&!S.c&&!S.j&&S.p.every(s=>!s))S.m=2;
+const h=Math.cos(pitch)*dist,f=me.position;cam.position.set(f.x+Math.sin(yaw)*h,Math.sin(pitch)*dist,f.z+Math.cos(yaw)*h);cam.lookAt(f.x,4,f.z);
+const st=`💰 ${S.m} €  🪵 ${S.h}  🫘 ${S.s}  🌵 ${S.c}/${cap()}  🧃 ${S.j}`;if($("stats").textContent!==st)$("stats").textContent=st;
+U.forEach((u,i)=>{const max=S.l[i]>=u[3],s=u[0]+(max?" (max)":`: ${cost(i)} €${wood(i)?" + "+wood(i)+" 🪵":""}`);if(bs[i].textContent!==s)bs[i].textContent=s;bs[i].disabled=max||S.m<cost(i)||S.h<wood(i)});
+R.render(sc,cam);requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
